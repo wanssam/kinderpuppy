@@ -170,16 +170,19 @@
     finally { send.disabled = false; send.textContent = '서명하고 가입 신청'; }
   };
 
-  // 설치: 안드로이드와 컴퓨터는 설치 창을 띄우고, 아이폰은 방법을 알려 준다
-  let ask = null;
+  // 설치: 안드로이드와 컴퓨터는 설치 창을 띄우고, 아이폰이나 브라우저가 설치 창을 주지 않을 때는 방법을 알려 준다
+  let ask = null, put = false;
   const inApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-  const canPut = () => !inApp && (!!ask || apple);
+  const canPut = () => !inApp && !put;
+  const howTo = apple ? '사파리 화면의 공유 버튼을 누르고 "홈 화면에 추가"를 고르면 홈 화면에 아이콘이 생겨요.'
+    : /Android/.test(navigator.userAgent) ? '크롬 오른쪽 위 점 3개를 누르고 "홈 화면에 추가"를 골라 주세요. 카톡 같은 다른 앱에서 열었으면 크롬에서 이 주소를 다시 열어 주세요. 예전에 깔린 킨더퍼피 앱이 있으면 먼저 지워 주세요.'
+    : '크롬이나 엣지에서 주소창 오른쪽 끝의 설치 아이콘을 눌러 주세요. 아이콘이 없으면 이미 깔려 있는지 확인해 주세요.';
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); ask = e; if ($('gate')) $('install').hidden = !canPut() || $('login').hidden; });
-  addEventListener('appinstalled', () => { ask = null; if ($('gate')) $('install').hidden = true; });
+  addEventListener('appinstalled', () => { ask = null; put = true; if ($('gate')) $('install').hidden = true; });
   $('put').onclick = async () => {
     if (ask) { const a = ask; ask = null; a.prompt(); await a.userChoice; $('install').hidden = !canPut(); return; }
-    $('how').textContent = '사파리 화면의 공유 버튼을 누르고 "홈 화면에 추가"를 고르면 홈 화면에 아이콘이 생겨요.'; $('how').hidden = false;
+    $('how').textContent = howTo; $('how').hidden = false;
   };
   $('install').hidden = !canPut();
   // 아주 좁은 휴대폰(폭 360 미만)에서는 버튼이 잘리지 않게 전체를 조금 줄여 보인다

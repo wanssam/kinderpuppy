@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>킨더퍼피 앱 설치</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0047AB"><meta name="robots" content="noindex">
+<meta property="og:title" content="킨더퍼피 앱 설치"><meta property="og:description" content="눌러서 킨더퍼피 체크리스트 앱을 설치하세요."><meta property="og:image" content="icon-512.png">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="stylesheet" href="font/font.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;background:#0047AB;color:#17202E;font-family:"Pretendard Variable",Pretendard,sans-serif;display:flex;align-items:center;justify-content:center;padding:20px;word-break:keep-all}
+main{width:100%;max-width:380px;background:#fff;border-radius:24px;padding:28px 20px 22px;text-align:center}
+img{width:88px;height:88px;border-radius:22px}
+h1{margin:12px 0 4px;font-size:22px}
+p{margin:0;font-size:15px;line-height:1.55;color:#4C586A}
+button,.b{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;margin-top:18px;border:0;border-radius:16px;background:#0047AB;color:#fff;font:inherit;font-size:18px;font-weight:700;text-decoration:none}
+.w{background:#fff;color:#0047AB;border:1px solid #D3DCE9;min-height:48px;font-size:15px;margin-top:10px}
+ol{margin:16px 0 0;padding:14px 14px 14px 34px;background:#F3F6FB;border-radius:16px;text-align:left;font-size:16px;line-height:1.55}
+li+li{margin-top:8px}
+[hidden]{display:none!important}
+</style></head>
+<body><main>
+<img src="icon-192.png" alt=""><h1>킨더퍼피 체크리스트</h1><p id="say" role="status">설치 준비 중이에요…</p>
+<button id="put" type="button" hidden>앱 설치하기</button><a id="chrome" class="b" hidden>크롬으로 열어서 설치하기</a>
+<ol id="how" hidden></ol><a id="web" class="b w" href="./" hidden>앱 열기</a>
+</main>
+<script>
+// 앱 설치 링크: 휴대폰 종류와 연 곳에 맞춰 설치 창을 띄우거나 방법을 보여 준다
+(() => {
+  const $ = (id) => document.getElementById(id), ua = navigator.userAgent;
+  const apple = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
+  const inside = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|; wv\)/i.test(ua), chrome = android && !inside && !/SamsungBrowser|EdgA|OPR|Firefox|Whale/.test(ua);
+  let ask = null, done = false;
+  const show = (say, o) => { $('say').textContent = say; $('put').hidden = !o.put; $('chrome').hidden = !o.chrome; $('how').hidden = !o.steps; $('how').replaceChildren(...(o.steps || []).map((t) => Object.assign(document.createElement('li'), { textContent: t }))); };
+  const ready = () => show('아래 버튼을 누르고 "설치"를 누르면 끝나요.', { put: true });
+  const finish = () => { done = true; show('설치했어요. 휴대폰 홈 화면의 킨더퍼피 아이콘으로 열어 주세요. 아이콘이 나오기까지 조금 걸릴 수 있어요.', {}); };
+  const byHand = () => {
+    if (ask || done) return;
+    if (apple) show(inside ? '이 화면에서는 설치할 수 없어요. 사파리에서 이 링크를 열어 주세요.' : '아이폰은 이렇게 설치해요.', { steps: (inside ? ['오른쪽의 점 3개나 공유 버튼을 눌러 "사파리로 열기"를 골라요.'] : []).concat(['화면의 공유 버튼(네모에서 화살표가 나오는 모양)을 눌러요.', '"홈 화면에 추가"를 눌러요.', '오른쪽 위 "추가"를 눌러요.']) });
+    else if (android && !chrome) show('크롬에서 열어야 설치할 수 있어요.', { chrome: true });
+    else if (android) show('이렇게 설치해 주세요.', { steps: ['크롬 오른쪽 위 점 3개를 눌러요.', '"홈 화면에 추가"를 누르고 "설치"를 눌러요.', '"앱 열기"가 보이면 이미 깔려 있는 거예요. 열리지 않는 예전 앱이면 휴대폰 설정의 애플리케이션에서 킨더퍼피를 지우고 이 링크를 다시 열어 주세요.'] });
+    else show('컴퓨터는 이렇게 설치해요.', { steps: ['크롬이나 엣지에서 이 링크를 열어요.', '주소창 오른쪽 끝의 설치 아이콘을 눌러요. 없으면 이미 깔려 있는 거예요.'] });
+  };
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); ask = e; if (!done) ready(); });
+  addEventListener('appinstalled', finish);
+  $('put').onclick = async () => { const a = ask; if (!a) return; ask = null; a.prompt(); const r = await a.userChoice; if (r && r.outcome === 'accepted') finish(); else byHand(); };
+  $('chrome').href = 'intent://' + location.host + location.pathname + '#Intent;scheme=https;package=com.android.chrome;end';
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) { show('이미 앱으로 열려 있어요.', {}); $('web').hidden = false; }
+  else if (apple || (android && !chrome)) byHand();
+  else setTimeout(byHand, 3500); // 크롬이 설치 창을 준비할 때까지 잠깐 기다린다
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script></body></html>

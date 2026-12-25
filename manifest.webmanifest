@@ -1,2 +1,2 @@
-{ "id": "kinderpuppy", "name": "킨더퍼피 체크리스트", "short_name": "킨더퍼피", "lang": "ko", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "any", "background_color": "#0047AB", "theme_color": "#0047AB",
+{ "id": "/kinderpuppy/app-1", "name": "킨더퍼피 체크리스트", "short_name": "킨더퍼피", "lang": "ko", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "any", "background_color": "#0047AB", "theme_color": "#0047AB",
   "icons": [ { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }, { "src": "icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" } ] }
