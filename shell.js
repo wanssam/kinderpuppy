@@ -13,7 +13,8 @@
     const view = document.createElement('template'); view.id = 'view'; view.innerHTML = app.view; document.body.append(view);
     $('gate').remove();
     // 로그인 화면의 모양이 체크리스트에 섞이지 않게 거둔다
-    document.querySelector('link[href="shell.css"]').remove();
+    document.querySelector('link[href^="shell.css"]').remove();
+    document.querySelector('meta[name=theme-color]').content = '#0047AB';
     for (const text of app.js) { const s = document.createElement('script'); s.textContent = text; document.body.append(s); }
   };
   $('login').onsubmit = async (e) => {
@@ -54,18 +55,36 @@
   c.onpointermove = (e) => { if (!last) return; const p = at(e); g.beginPath(); g.moveTo(...last); g.lineTo(...p); g.stroke(); ink += Math.hypot(p[0] - last[0], p[1] - last[1]); last = p; };
   c.onpointerup = c.onpointercancel = () => { last = null; };
   $('wipe').onclick = clear;
-  let wide = 0;
-  addEventListener('resize', () => { if (!$('join').hidden && c.clientWidth !== wide) { wide = c.clientWidth; clear(); } });
+  let wide = 0, step = 1;
+  addEventListener('resize', () => { if (!$('join').hidden && step === 3) fit(); });
+  const fit = () => { if (c.clientWidth !== wide) { wide = c.clientWidth; clear(); } };
   // 배경 없이 작은 그림으로 줄여 저장한다
   const sig = () => { const o = document.createElement('canvas'); o.width = 600; o.height = Math.round(600 * c.height / c.width); o.getContext('2d').drawImage(c, 0, 0, o.width, o.height); return o.toDataURL('image/png'); };
+
+  // 회원가입은 세 단계로 나눈다: 1 내 정보, 2 본인 확인, 3 서약과 서명
+  const toStep = (n, quiet) => {
+    step = n; $('join').dataset.step = n;
+    [1, 2, 3].forEach((k) => { $('s' + k).hidden = k !== n; });
+    if (n === 3) fit();
+    scrollTo(0, 0);
+    if (!quiet) $('s' + n).querySelector('h2').focus({ preventScroll: true });
+  };
+  // 서약서와 개인정보 안내는 펼쳐 본 뒤에만 동의할 수 있다
+  [['agree', 'pledge'], ['private', 'privacy']].forEach(([box, text]) => {
+    const d = $(text).closest('details');
+    let seen = false;
+    d.addEventListener('toggle', () => { if (d.open) seen = true; });
+    $(box).onchange = () => { if (!$(box).checked) return; if (seen) { say($('jmsg'), ''); return; } $(box).checked = false; d.open = true; d.scrollIntoView({ block: 'start' }); say($('jmsg'), '내용을 펼쳤어요. 읽고 나서 다시 눌러 주세요.'); };
+  });
 
   // 로그인 화면에서 여는 칸: join(회원가입), find(아이디 찾기), lost(비밀번호 찾기), pass(비밀번호 바꾸기). 빈 글자면 로그인
   const PAGES = ['join', 'find', 'lost', 'pass'];
   const show = (page) => {
-    $('login').hidden = !!page; $('install').hidden = !!page || !canPut();
+    $('login').hidden = $('brand').hidden = !!page; $('top').hidden = !page; $('gate').classList.toggle('inner', !!page);
+    $('install').hidden = !!page || !canPut();
     PAGES.forEach((k) => { $(k).hidden = k !== page; if (k !== 'join') $(k).reset(); });
-    ['jmsg', 'cmsg', 'fmsg', 'amsg', 'lmsg'].forEach((k) => say($(k), '')); $('lostAsk').textContent = '확인 번호 받기';
-    if (page === 'join') { wide = c.clientWidth; clear(); }
+    ['imsg', 'nmsg', 'jmsg', 'cmsg', 'fmsg', 'amsg', 'lmsg'].forEach((k) => say($(k), '')); $('lostAsk').textContent = '확인 번호 받기';
+    wide = 0; toStep(1, true);
     scrollTo(0, 0);
   };
   const go = (page) => { say($('msg'), ''); history.pushState({ page }, ''); show(page); };
@@ -75,9 +94,14 @@
   $('toFind').onclick = () => { go('find'); $('fe').focus(); };
   $('toLost').onclick = () => withId('lost', 'li', 'le');
   $('toPass').onclick = () => withId('pass', 'ci', 'co');
-  $('toLogin').onclick = () => history.back();
-  document.querySelectorAll('#gate .back').forEach((b) => { b.onclick = () => history.back(); });
-  addEventListener('popstate', () => { const p = history.state && history.state.page; if ($('gate')) show(PAGES.includes(p) ? p : ''); });
+  $('up').onclick = () => { if (!$('join').hidden && step > 1) toStep(step - 1); else history.back(); };
+  addEventListener('popstate', () => {
+    const p = history.state && history.state.page;
+    if (!$('gate')) return;
+    // 가입하다가 휴대폰의 뒤로 가기를 누르면 앞 단계로 간다
+    if (!$('join').hidden && step > 1 && p !== 'join') { history.pushState({ page: 'join' }, ''); toStep(step - 1); return; }
+    show(PAGES.includes(p) ? p : '');
+  });
   if (history.state && history.state.page) history.replaceState(null, '');
 
   const MAIL = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/, OFF = '아직 이 기능이 켜지지 않았어요. 관리자에게 알려 주세요.', NET = '인터넷 연결을 보고 다시 눌러 주세요.', MANY = '여러 번 눌러서 잠시 막혔어요. 한 시간 뒤에 다시 눌러 주세요.';
@@ -138,25 +162,39 @@
     const b = $('ask'), no = (text, el) => { say($('emsg'), text); if (el) el.focus(); };
     if (b.disabled) return;
     if (!MAIL.test(email())) return no('이메일 주소를 다시 봐 주세요.', $('je'));
-    b.disabled = true; b.textContent = '보내는 중…'; say($('emsg'), '');
+    b.disabled = true; b.textContent = '보내는 중…'; say($('emsg'), ''); say($('nmsg'), '');
     try { await KP.askMail(email()); say($('emsg'), '메일을 보냈어요. 15분 안에 번호를 적어 주세요. 안 보이면 스팸함도 봐 주세요.', true); $('jc').focus(); b.textContent = '확인 번호 다시 받기'; }
     catch (x) { no(BAD[x.code] || '보내지 못했어요. 인터넷 연결을 보고 다시 눌러 주세요.'); b.textContent = '확인 번호 받기'; }
     finally { b.disabled = false; }
   };
 
+  // 그 단계에서 잘못 적은 것이 있으면 [안내, 칸]을 준다
+  const wrong = (n) => {
+    const name = $('jn').value.trim(), pw = $('jp').value.trim();
+    if (n === 1) {
+      if (!name || name.length > 20) return ['이름을 20자 안으로 적어 주세요.', $('jn')];
+      if (!/^[a-z0-9][a-z0-9_-]{2,19}$/.test($('ji').value.trim().toLowerCase())) return ['아이디는 영어와 숫자로 3~20자로 적어 주세요.', $('ji')];
+      if (pw.length < 6) return ['비밀번호는 6자 이상으로 적어 주세요.', $('jp')];
+      if (pw !== $('jq').value.trim()) return ['비밀번호 두 개가 서로 달라요.', $('jq')];
+    } else if (n === 2) {
+      if (!/^\d{6}$/.test($('jc').value.trim())) return ['"확인 번호 받기"를 누르고 메일로 받은 숫자 6자리를 적어 주세요.', $('jc')];
+    } else {
+      if (!$('agree').checked) return ['서약 내용을 읽고 동의해 주세요.', $('agree')];
+      if (!$('private').checked) return ['개인정보 안내를 읽고 동의해 주세요.', $('private')];
+      if (ink < 60) return ['서명 칸에 손가락으로 서명해 주세요.'];
+    }
+    return null;
+  };
+  const tell = (n, text, el) => { if (step !== n) toStep(n, true); say($(['imsg', 'nmsg', 'jmsg'][n - 1]), text); if (el) el.focus(); };
+  const next = () => { const bad = wrong(step); if (bad) return tell(step, ...bad); say($(['imsg', 'nmsg'][step - 1]), ''); toStep(step + 1); };
+  document.querySelectorAll('#join .next').forEach((b) => { b.onclick = next; });
   $('join').onsubmit = async (e) => {
     e.preventDefault();
-    const send = $('send'), no = (text, el) => { say($('jmsg'), text); if (el) el.focus(); };
+    const send = $('send');
     if (send.disabled) return;
+    if (step < 3) return next();
+    for (const n of [1, 2, 3]) { const bad = wrong(n); if (bad) return tell(n, ...bad); }
     const name = $('jn').value.trim(), id = $('ji').value.trim().toLowerCase(), pw = $('jp').value.trim();
-    if (!name || name.length > 20) return no('이름을 20자 안으로 적어 주세요.', $('jn'));
-    if (!/^[a-z0-9][a-z0-9_-]{2,19}$/.test(id)) return no('아이디는 영어와 숫자로 3~20자로 적어 주세요.', $('ji'));
-    if (pw.length < 6) return no('비밀번호는 6자 이상으로 적어 주세요.', $('jp'));
-    if (pw !== $('jq').value.trim()) return no('비밀번호 두 개가 서로 달라요.', $('jq'));
-    if (!/^\d{6}$/.test($('jc').value.trim())) return no('"확인 번호 받기"를 누르고 메일로 받은 숫자 6자리를 적어 주세요.', $('jc'));
-    if (!$('agree').checked) return no('서약 내용을 읽고 동의해 주세요.', $('agree'));
-    if (!$('private').checked) return no('개인정보 안내를 읽고 동의해 주세요.', $('private'));
-    if (ink < 60) return no('서명 칸에 손가락으로 서명해 주세요.');
     send.disabled = true; send.textContent = '보내는 중…'; say($('jmsg'), '');
     try {
       const got = await KP.signUp(id, name, pw, { sig: sig(), ver: P.ver, text: P.text }, { email: email(), num: $('jc').value.trim() });
@@ -164,7 +202,11 @@
       history.replaceState(null, ''); show('');
       $('id').value = id;
       say($('msg'), '가입을 신청했어요. 관리자가 허가하면 이 아이디로 들어올 수 있어요.' + (got.copy ? ' 서약서 사본은 이메일로 보냈어요.' : ''), true);
-    } catch (x) { no(x.code === 'taken' ? '이미 있는 아이디예요. 다른 아이디를 적어 주세요.' : BAD[x.code] || '신청을 보내지 못했어요. 다시 눌러도 안 되면 관리자에게 알려 주세요.'); }
+    } catch (x) { 
+      if (x.code === 'taken') tell(1, '이미 있는 아이디예요. 다른 아이디를 적어 주세요.', $('ji'));
+      else if (x.code === 'num') tell(2, BAD.num, $('jc'));
+      else tell(3, BAD[x.code] || '신청을 보내지 못했어요. 다시 눌러도 안 되면 관리자에게 알려 주세요.');
+    }
     finally { send.disabled = false; send.textContent = '서명하고 가입 신청'; }
   };
 

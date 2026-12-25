@@ -2,28 +2,28 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>킨더퍼피 체크리스트</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#0047AB">
+<meta name="theme-color" content="#FDF6E6">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="킨더퍼피">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="font/font.css"><link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="font/font.css"><link rel="stylesheet" href="shell.css?v=2">
 </head><body>
 <div id="app"></div>
 <main id="gate">
-  <div class="brand"><img src="icon-192.png" alt="" width="72" height="72"><h1>킨더퍼피 체크리스트</h1></div>
+  <header id="top" class="top" hidden><button id="up" type="button" class="text">돌아가기</button><img src="logo.png" alt="" width="48" height="48"></header>
+  <div id="brand" class="brand"><img class="logo" src="logo.png" alt="" width="176" height="176"><h1>킨더퍼피 체크리스트</h1></div>
   <form id="login" class="card">
     <label>아이디<input id="id" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
     <label>비밀번호<input id="pw" type="password" autocomplete="current-password" required></label>
     <p id="msg" role="alert" hidden></p>
     <button id="go" class="main">들어가기</button>
-    <button id="toJoin" type="button" class="sub">회원가입</button>
     <div class="links"><button id="toFind" type="button" class="text">아이디 찾기</button><button id="toLost" type="button" class="text">비밀번호 찾기</button><button id="toPass" type="button" class="text">비밀번호 바꾸기</button></div>
+    <button id="toJoin" type="button" class="sub">처음이신가요? 회원가입</button>
   </form>
   <form id="find" class="card" hidden novalidate>
     <h2>아이디 찾기</h2>
     <label>이메일<input id="fe" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="가입할 때 쓴 이메일"></label>
     <p id="fmsg" role="alert" hidden></p>
     <button id="findGo" class="main">아이디를 메일로 받기</button>
-    <button type="button" class="sub back">돌아가기</button>
   </form>
   <form id="lost" class="card" hidden novalidate>
     <h2>비밀번호 찾기</h2>
@@ -37,7 +37,6 @@
     <label>새 비밀번호 한 번 더<input id="lq" type="password" autocomplete="new-password"></label>
     <p id="lmsg" role="alert" hidden></p>
     <button id="lostGo" class="main">새 비밀번호로 정하기</button>
-    <button type="button" class="sub back">돌아가기</button>
   </form>
   <form id="pass" class="card" hidden novalidate>
     <h2>비밀번호 바꾸기</h2>
@@ -48,36 +47,49 @@
     <p class="hint">바꾸면 이 아이디로 들어와 있던 다른 휴대폰은 저절로 로그아웃돼요.</p>
     <p id="cmsg" role="alert" hidden></p>
     <button id="change" class="main">비밀번호 바꾸기</button>
-    <button type="button" class="sub back">돌아가기</button>
   </form>
   <form id="join" class="card" hidden novalidate>
-    <h2>회원가입</h2>
-    <label>이름<input id="jn" type="text" autocomplete="name" maxlength="20" placeholder="예: 우진 선생님"></label>
-    <label>아이디<input id="ji" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="영어, 숫자 3~20자"></label>
-    <label>비밀번호<input id="jp" type="password" autocomplete="new-password" placeholder="6자 이상"></label>
-    <label>비밀번호 한 번 더<input id="jq" type="password" autocomplete="new-password"></label>
-    <p class="hint">다른 곳에서 쓰는 비밀번호는 쓰지 마세요.</p>
-    <h2>본인 확인</h2>
-    <label>이메일<input id="je" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="본인 이메일"></label>
-    <button id="ask" type="button" class="sub">확인 번호 받기</button>
-    <p id="emsg" role="alert" hidden></p>
-    <label>메일로 받은 번호<input id="jc" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="숫자 6자리"></label>
-    <p class="hint">서명한 서약서 사본도 이 메일로 보내 드려요.</p>
-    <h2>전자서약서</h2>
-    <div id="pledge" class="paper" tabindex="0" role="region" aria-label="전자서약서 내용"></div>
-    <label class="check"><input id="agree" type="checkbox"><span>서약 내용을 모두 읽었고 동의합니다. 이 화면의 서명을 종이 서명과 똑같이 인정합니다.</span></label>
-    <h2>개인정보 안내</h2>
-    <div id="privacy" class="paper short" tabindex="0" role="region" aria-label="개인정보 안내 내용"></div>
-    <label class="check"><input id="private" type="checkbox"><span>개인정보를 모으고 쓰는 데 동의합니다.</span></label>
-    <p class="warn"><b>외부 유출 금지</b><br><span id="leak"></span></p>
-    <div class="signhead"><h2>서명</h2><button id="wipe" type="button" class="text">다시 쓰기</button></div>
-    <canvas id="sign" aria-label="손가락으로 서명하는 칸"></canvas>
-    <p id="jmsg" role="alert" hidden></p>
-    <button id="send" class="main">서명하고 가입 신청</button>
-    <button id="toLogin" type="button" class="sub">돌아가기</button>
+    <div class="bars" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div id="s1" class="step">
+      <p class="count">3단계 중 1단계</p>
+      <h2 tabindex="-1">이름과 아이디를<br>적어 주세요</h2>
+      <label>이름<input id="jn" type="text" autocomplete="name" maxlength="20" placeholder="예: 우진 선생님"></label>
+      <label>아이디<input id="ji" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="영어, 숫자 3~20자"></label>
+      <label>비밀번호<input id="jp" type="password" autocomplete="new-password" placeholder="6자 이상"></label>
+      <label>비밀번호 한 번 더<input id="jq" type="password" autocomplete="new-password"></label>
+      <p class="hint">다른 곳에서 쓰는 비밀번호는 쓰지 마세요.</p>
+      <p id="imsg" role="alert" hidden></p>
+      <button type="button" class="main next">다음</button>
+    </div>
+    <div id="s2" class="step" hidden>
+      <p class="count">3단계 중 2단계</p>
+      <h2 tabindex="-1">이메일로 본인을<br>확인해 주세요</h2>
+      <label>이메일<input id="je" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="본인 이메일"></label>
+      <button id="ask" type="button" class="sub">확인 번호 받기</button>
+      <p id="emsg" role="alert" hidden></p>
+      <label>메일로 받은 번호<input id="jc" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="숫자 6자리"></label>
+      <p class="hint">서명한 서약서 사본도 이 메일로 보내 드려요.</p>
+      <p id="nmsg" role="alert" hidden></p>
+      <button type="button" class="main next">다음</button>
+    </div>
+    <div id="s3" class="step" hidden>
+      <p class="count">3단계 중 3단계</p>
+      <h2 tabindex="-1">읽고 서명해 주세요</h2>
+      <p class="warn"><b>외부 유출 금지</b><br><span id="leak"></span></p>
+      <div class="sheet">
+        <details><summary>전자서약서<span></span></summary><div id="pledge" class="paper" tabindex="0" role="region" aria-label="전자서약서 내용"></div></details>
+        <label class="check"><input id="agree" type="checkbox"><span>서약 내용을 모두 읽었고 동의합니다. 이 화면의 서명을 종이 서명과 똑같이 인정합니다.</span></label>
+        <details><summary>개인정보 안내<span></span></summary><div id="privacy" class="paper short" tabindex="0" role="region" aria-label="개인정보 안내 내용"></div></details>
+        <label class="check"><input id="private" type="checkbox"><span>개인정보를 모으고 쓰는 데 동의합니다.</span></label>
+      </div>
+      <div class="signhead"><h3>서명</h3><button id="wipe" type="button" class="text">다시 쓰기</button></div>
+      <canvas id="sign" aria-label="손가락으로 서명하는 칸"></canvas>
+      <p id="jmsg" role="alert" hidden></p>
+      <button id="send" class="main">서명하고 가입 신청</button>
+    </div>
   </form>
   <div id="install" class="install" hidden><button id="put" type="button">앱 설치하기</button><p id="how" hidden></p></div>
 </main>
 <script src="lib/react.production.min.js"></script><script src="lib/react-dom.production.min.js"></script>
-<script src="config.js"></script><script src="kp.js"></script><script src="pledge.js"></script><script src="shell.js"></script>
+<script src="config.js"></script><script src="kp.js"></script><script src="pledge.js"></script><script src="shell.js?v=2"></script>
 </body></html>
