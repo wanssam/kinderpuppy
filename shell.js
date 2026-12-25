@@ -14,7 +14,7 @@
     $('gate').remove();
     // 로그인 화면의 모양이 체크리스트에 섞이지 않게 거둔다
     document.querySelector('link[href^="shell.css"]').remove();
-    document.querySelector('meta[name=theme-color]').content = '#0047AB';
+    document.querySelector('meta[name=theme-color]').content = '#FDF6E6';
     for (const text of app.js) { const s = document.createElement('script'); s.textContent = text; document.body.append(s); }
   };
   $('login').onsubmit = async (e) => {
