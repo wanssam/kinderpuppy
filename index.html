@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>킨더퍼피 체크리스트</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0047AB">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="킨더퍼피">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="font/font.css"><link rel="stylesheet" href="shell.css">
+</head><body>
+<div id="app"></div>
+<main id="gate">
+  <div class="brand"><img src="icon-192.png" alt="" width="72" height="72"><h1>킨더퍼피 체크리스트</h1></div>
+  <form id="login" class="card">
+    <label>아이디<input id="id" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label>비밀번호<input id="pw" type="password" autocomplete="current-password" required></label>
+    <p id="msg" role="alert" hidden></p>
+    <button id="go" class="main">들어가기</button>
+    <button id="toJoin" type="button" class="sub">회원가입</button>
+  </form>
+  <form id="join" class="card" hidden novalidate>
+    <h2>회원가입</h2>
+    <label>이름<input id="jn" type="text" autocomplete="name" maxlength="20" placeholder="예: 우진 선생님"></label>
+    <label>아이디<input id="ji" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="영어, 숫자 3~20자"></label>
+    <label>비밀번호<input id="jp" type="password" autocomplete="new-password" placeholder="6자 이상"></label>
+    <label>비밀번호 한 번 더<input id="jq" type="password" autocomplete="new-password"></label>
+    <p class="hint">다른 곳에서 쓰는 비밀번호는 쓰지 마세요.</p>
+    <h2>전자서약서</h2>
+    <div id="pledge" class="paper" tabindex="0" role="region" aria-label="전자서약서 내용"></div>
+    <label class="check"><input id="agree" type="checkbox"><span>서약 내용을 모두 읽었고 동의합니다. 이 화면의 서명을 종이 서명과 똑같이 인정합니다.</span></label>
+    <h2>개인정보 안내</h2>
+    <div id="privacy" class="paper short" tabindex="0" role="region" aria-label="개인정보 안내 내용"></div>
+    <label class="check"><input id="private" type="checkbox"><span>개인정보를 모으고 쓰는 데 동의합니다.</span></label>
+    <p class="warn"><b>외부 유출 금지</b><br><span id="leak"></span></p>
+    <div class="signhead"><h2>서명</h2><button id="wipe" type="button" class="text">다시 쓰기</button></div>
+    <canvas id="sign" aria-label="손가락으로 서명하는 칸"></canvas>
+    <p id="jmsg" role="alert" hidden></p>
+    <button id="send" class="main">서명하고 가입 신청</button>
+    <button id="toLogin" type="button" class="sub">돌아가기</button>
+  </form>
+  <div id="install" class="install" hidden><button id="put" type="button">앱 설치하기</button><p id="how" hidden></p></div>
+</main>
+<script src="lib/react.production.min.js"></script><script src="lib/react-dom.production.min.js"></script>
+<script src="config.js"></script><script src="kp.js"></script><script src="pledge.js"></script><script src="shell.js"></script>
+</body></html>

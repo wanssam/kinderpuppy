@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>킨더퍼피 처음 설정</title><meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="icon-192.png"><link rel="stylesheet" href="font/font.css"><link rel="stylesheet" href="shell.css"></head><body>
+<main id="gate">
+  <div class="brand"><img src="icon-192.png" alt="" width="72" height="72"><h1>킨더퍼피 처음 설정</h1></div>
+  <form id="first" class="card">
+    <h2>1. 관리자 비밀번호 정하기</h2>
+    <p>이미 정했으면 아래 2번으로 가세요.</p>
+    <label>구글 편집기에 나온 여섯 자리 번호<input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="6" required></label>
+    <label>새 관리자 비밀번호 (8자 이상)<input id="a" type="password" autocomplete="new-password" required></label>
+    <label>한 번 더<input id="b" type="password" autocomplete="new-password" required></label>
+    <p id="m1" role="alert" hidden></p>
+    <button class="main">비밀번호 정하기</button>
+  </form>
+  <form id="move" class="card">
+    <h2>2. 명단과 기록 옮기기</h2>
+    <p>비어 있는 곳에만 넣어요. 새 앱에 이미 있는 기록은 바꾸지 않아요.</p>
+    <label>관리자 비밀번호<input id="pw" type="password" autocomplete="current-password" required></label>
+    <label>기록 파일 (kinderpuppy-data로 시작)<input id="file" type="file" accept=".json,application/json" required></label>
+    <p id="m2" role="alert" hidden></p>
+    <button class="main">옮기기</button>
+  </form>
+</main>
+<script src="config.js"></script><script src="kp.js"></script><script src="setup.js"></script>
+</body></html>
