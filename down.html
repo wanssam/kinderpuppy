@@ -45,6 +45,8 @@ li+li{margin-top:8px}
   if (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) { show('이미 앱으로 열려 있어요.', {}); $('web').hidden = false; }
   else if (apple || (android && !chrome)) byHand();
   else setTimeout(byHand, 3500); // 크롬이 설치 창을 준비할 때까지 잠깐 기다린다
+  // 카톡 같은 앱 안이나 다른 브라우저에서 열렸으면 크롬으로 저절로 넘어간다. 막히면 위의 버튼을 누르면 된다
+  if (android && !chrome) { let went = false; try { went = !!sessionStorage.kpGo; sessionStorage.kpGo = 1; } catch (e) {} if (!went) setTimeout(() => { location.href = $('chrome').href; }, 300); }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script></body></html>
