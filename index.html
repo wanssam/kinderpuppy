@@ -16,14 +16,54 @@
     <p id="msg" role="alert" hidden></p>
     <button id="go" class="main">들어가기</button>
     <button id="toJoin" type="button" class="sub">회원가입</button>
+    <div class="links"><button id="toFind" type="button" class="text">아이디 찾기</button><button id="toLost" type="button" class="text">비밀번호 찾기</button><button id="toPass" type="button" class="text">비밀번호 바꾸기</button></div>
+  </form>
+  <form id="find" class="card" hidden novalidate>
+    <h2>아이디 찾기</h2>
+    <label>이메일<input id="fe" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="가입할 때 쓴 이메일"></label>
+    <p id="fmsg" role="alert" hidden></p>
+    <button id="findGo" class="main">아이디를 메일로 받기</button>
+    <button type="button" class="sub back">돌아가기</button>
+  </form>
+  <form id="lost" class="card" hidden novalidate>
+    <h2>비밀번호 찾기</h2>
+    <p class="hint">본인 이메일을 확인하면 새 비밀번호를 정할 수 있어요.</p>
+    <label>아이디<input id="li" type="text" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+    <label>이메일<input id="le" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="가입할 때 쓴 이메일"></label>
+    <button id="lostAsk" type="button" class="sub">확인 번호 받기</button>
+    <p id="amsg" role="alert" hidden></p>
+    <label>메일로 받은 번호<input id="lc" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="숫자 6자리"></label>
+    <label>새 비밀번호<input id="lp" type="password" autocomplete="new-password" placeholder="6자 이상 (관리자는 8자 이상)"></label>
+    <label>새 비밀번호 한 번 더<input id="lq" type="password" autocomplete="new-password"></label>
+    <p id="lmsg" role="alert" hidden></p>
+    <button id="lostGo" class="main">새 비밀번호로 정하기</button>
+    <button type="button" class="sub back">돌아가기</button>
+  </form>
+  <form id="pass" class="card" hidden novalidate>
+    <h2>비밀번호 바꾸기</h2>
+    <label>아이디<input id="ci" type="text" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+    <label>지금 비밀번호<input id="co" type="password" autocomplete="current-password"></label>
+    <label>새 비밀번호<input id="cp" type="password" autocomplete="new-password" placeholder="6자 이상 (관리자는 8자 이상)"></label>
+    <label>새 비밀번호 한 번 더<input id="cq" type="password" autocomplete="new-password"></label>
+    <p class="hint">바꾸면 이 아이디로 들어와 있던 다른 휴대폰은 저절로 로그아웃돼요.</p>
+    <p id="cmsg" role="alert" hidden></p>
+    <button id="change" class="main">비밀번호 바꾸기</button>
+    <button type="button" class="sub back">돌아가기</button>
   </form>
   <form id="join" class="card" hidden novalidate>
     <h2>회원가입</h2>
+    <label>초대번호<input id="jv" type="text" inputmode="numeric" autocomplete="off" maxlength="11" placeholder="관리자에게 받은 숫자 8자리"></label>
     <label>이름<input id="jn" type="text" autocomplete="name" maxlength="20" placeholder="예: 우진 선생님"></label>
     <label>아이디<input id="ji" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="영어, 숫자 3~20자"></label>
     <label>비밀번호<input id="jp" type="password" autocomplete="new-password" placeholder="6자 이상"></label>
     <label>비밀번호 한 번 더<input id="jq" type="password" autocomplete="new-password"></label>
     <p class="hint">다른 곳에서 쓰는 비밀번호는 쓰지 마세요.</p>
+    <h2>본인 확인</h2>
+    <label>이메일<input id="je" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="본인 이메일"></label>
+    <button id="ask" type="button" class="sub">확인 번호 받기</button>
+    <p id="emsg" role="alert" hidden></p>
+    <label>메일로 받은 번호<input id="jc" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="숫자 6자리"></label>
+    <p class="hint">서명한 서약서 사본도 이 메일로 보내 드려요.</p>
     <h2>전자서약서</h2>
     <div id="pledge" class="paper" tabindex="0" role="region" aria-label="전자서약서 내용"></div>
     <label class="check"><input id="agree" type="checkbox"><span>서약 내용을 모두 읽었고 동의합니다. 이 화면의 서명을 종이 서명과 똑같이 인정합니다.</span></label>

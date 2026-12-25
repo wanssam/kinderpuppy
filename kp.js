@@ -17,7 +17,7 @@
   };
 
   // 저장과 읽기를 모아 한 번에 보내고, 몇 초마다 다른 기기에서 바뀐 것을 받아 온다
-  let rev = 0, busy = false, timer = 0, queue = [], subs = [], calm = 0;
+  let hush = false, rev = 0, syncing = false, timer = 0, queue = [], subs = [], calm = 0;
   const snap = (docs) => ({ docs: docs.map((d) => ({ id: d.p.split('/')[1], exists: true, data: () => copy(d.v) })), metadata: { fromCache: false } });
   const fits = (s, d) => d.p.startsWith(s.c + '/') && (!s.day || (d.v && d.v.day === s.day));
   const show = (s) => { if (s.on) try { s.ok(snap([...s.has.values()])); } catch (e) { console.error(e); } };
@@ -36,10 +36,10 @@
     }
   };
   const plan = (ms) => { clearTimeout(timer); timer = setTimeout(turn, ms); };
-  const ask = (w) => new Promise((ok, no) => { queue.push(Object.assign(w, { ok, no })); if (!busy) plan(15); });
+  const ask = (w) => new Promise((ok, no) => { queue.push(Object.assign(w, { ok, no })); if (!syncing) plan(15); });
   const turn = async () => {
-    if (busy || !token) return;
-    busy = true;
+    if (syncing || hush || !token) return;
+    syncing = true;
     const jobs = queue; queue = [];
     const writes = jobs.filter((j) => j.w), reads = jobs.filter((j) => j.r);
     let next = document.hidden ? 0 : Date.now() - calm > 120000 ? SLOW : FAST;
@@ -51,14 +51,14 @@
       reads.forEach((j, i) => { const g = a.reads[i]; if (g.code) j.no(fail(g.code)); else j.ok(g.docs); });
       rev = a.rev;
     } catch (e) { jobs.forEach((j) => j.no(e)); next = next && SLOW; }
-    busy = false;
+    syncing = false;
     if (!token) return;
     if (queue.length) plan(15); else if (next) plan(next);
   };
   const write = async (w) => { const r = await ask({ w }); if (r !== 'ok' && r !== 'taken' && r !== 'kept') throw fail(r); return r; };
-  const wake = () => { if (!document.hidden && token) { calm = Date.now(); if (!busy) plan(0); } };
+  const wake = () => { if (!document.hidden && token) { calm = Date.now(); if (!syncing) plan(0); } };
   document.addEventListener('visibilitychange', wake);
-  document.addEventListener('pointerdown', () => { const slow = Date.now() - calm > 120000; calm = Date.now(); if (slow && token && !busy) plan(0); }, { passive: true });
+  document.addEventListener('pointerdown', () => { const slow = Date.now() - calm > 120000; calm = Date.now(); if (slow && token && !syncing) plan(0); }, { passive: true });
   addEventListener('online', () => { wake(); if (window.KP.online) window.KP.online(); });
 
   const list = (c, day) => ({
@@ -104,9 +104,62 @@
     if (r.token) { me = id; token = r.token; key = r.key; gates = r.gates; rev = 0; calm = Date.now(); }
     return r;
   };
-  const signUp = async (id, name, pw, pledge) => { if (id === ADMIN) throw fail('taken'); await post('join', { id, name, key: await mixPw(id, pw), pledge }, 45000); };
+  const signUp = async (id, name, pw, pledge, who) => { if (id === ADMIN) throw fail('taken'); return post('join', Object.assign({ id, name, key: await mixPw(id, pw), pledge }, who), 60000); };
+  const findId = (email) => post('findid', { email }, 45000);
+  const lostPass = (id, email) => post('lost', { id, email }, 45000);
+  const resetPass = async (id, num, pw) => post('reset', { id, num, next: await mixPw(id, pw) }, 45000);
+  // 초대번호가 맞으면 본인 이메일로 여섯 자리 번호를 보낸다
+  const askMail = (invite, email) => post('mail', { invite, email }, 45000);
   const signOut = async () => { me = token = key = ''; clearTimeout(timer); queue.splice(0).forEach((j) => j.no(fail('denied'))); subs = []; };
   const setFirst = async (code, pw) => post('first', { code, key: await mixPw(ADMIN, pw) }, 45000);
+  // 지금 비밀번호가 맞아야 바뀐다
+  const changePass = async (id, old, pw) => {
+    if (!/^[a-z0-9][a-z0-9_-]{2,19}$/.test(id)) throw fail('wrong');
+    const [now, next] = await Promise.all([mixPw(id, old), mixPw(id, pw)]);
+    return post('repass', { id, key: now, next }, 45000);
+  };
+  // 로그인한 채로 비밀번호를 바꾸는 창. 쓰던 화면은 그대로 이어지고 다른 기기는 나가진다
+  const passBox = (id, say) => {
+    if (document.getElementById('kp-pass')) return;
+    const least = id === ADMIN ? 8 : 6, box = document.createElement('dialog'), field = '-webkit-user-select:text;user-select:text;display:block;width:100%;height:52px;box-sizing:border-box;margin:6px 0 12px;padding:0 14px;border:1px solid #D3DCE9;border-radius:14px;font:inherit;font-size:16px;color:#17202E;background:#fff', big = 'display:block;width:100%;min-height:52px;border:0;border-radius:14px;font:inherit;font-size:16px;font-weight:700;';
+    box.id = 'kp-pass'; box.setAttribute('aria-label', '로그인 비밀번호 바꾸기');
+    box.style.cssText = '-webkit-user-select:none;user-select:none;box-sizing:border-box;width:min(calc(100% - 32px),400px);margin:72px auto auto;padding:20px;border:0;border-radius:20px;background:#fff;color:#17202E;font-family:inherit;font-size:14px';
+    box.innerHTML = `<form novalidate><h2 style="margin:0 0 14px;font-size:20px">로그인 비밀번호 바꾸기</h2>
+      <input type="text" autocomplete="username" readonly hidden>
+      <label>지금 비밀번호<input name="old" type="password" autocomplete="current-password" style="${field}"></label>
+      <label>새 비밀번호 (${least}자 이상)<input name="pw" type="password" autocomplete="new-password" style="${field}"></label>
+      <label>새 비밀번호 한 번 더<input name="pw2" type="password" autocomplete="new-password" style="${field}"></label>
+      <p role="alert" style="margin:0 0 12px;color:#B42318;font-weight:700" hidden></p>
+      <button style="${big}background:#0047AB;color:#fff">바꾸기</button>
+      <button type="button" style="${big}margin-top:8px;background:#EDF2FA;color:#17325F">취소</button></form>`;
+    const form = box.firstChild, [go, off] = form.querySelectorAll('button'), msg = form.querySelector('p'), at = (k) => form.elements[k];
+    let busy = false;
+    const no = (text, k) => { msg.textContent = text; msg.hidden = false; if (k) at(k).focus(); };
+    form.querySelector('[autocomplete=username]').value = id;
+    off.onclick = () => { if (!busy) box.close(); };
+    box.oncancel = (e) => { if (busy) e.preventDefault(); };
+    box.onclose = () => box.remove();
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      const old = at('old').value.trim(), pw = at('pw').value.trim();
+      if (!old) return no('지금 비밀번호를 적어 주세요.', 'old');
+      if (pw.length < least) return no(`새 비밀번호는 ${least}자 이상으로 적어 주세요.`, 'pw');
+      if (pw !== at('pw2').value.trim()) return no('새 비밀번호 두 개가 서로 달라요.', 'pw2');
+      busy = true; go.textContent = '바꾸는 중…'; msg.hidden = true;
+      try {
+        // 바뀌는 사이에 옛 표로 저장하다 나가지지 않게 저장을 잠깐 세운다(적은 것은 줄에 남아 있다가 이어서 저장된다)
+        hush = true;
+        for (let i = 0; i < 300 && syncing; i++) await new Promise((r) => setTimeout(r, 100));
+        const got = await changePass(id, old, pw);
+        if (me === id) token = got.token;
+        box.close(); say('비밀번호를 바꿨어요. 다음부터 새 비밀번호로 들어가 주세요.');
+      } catch (x) {
+        no(x.code === 'wrong' ? '지금 비밀번호가 맞지 않아요.' : x.code === 'many' ? '여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 해 주세요.' : x.code === 'denied' ? '아직 이 기능이 켜지지 않았어요. 관리자에게 알려 주세요.' : '바꾸지 못했어요. 인터넷 연결을 보고 다시 눌러 주세요.', x.code === 'wrong' ? 'old' : '');
+      } finally { hush = false; if (token) plan(15); busy = false; go.textContent = '바꾸기'; }
+    };
+    document.body.append(box); box.showModal(); at('old').focus();
+  };
   const kicked = (code) => { const say = code === 'stop' ? '이용이 정지된 아이디예요. 관리자에게 문의해 주세요.' : code === 'leave' ? '탈퇴된 아이디예요. 관리자에게 문의해 주세요.' : '로그인한 지 오래되어 다시 로그인해야 해요.'; if (window.KP.out) window.KP.out(say); };
 
   // 사진: 큰 사진은 화질을 낮춰 보낸다
@@ -167,6 +220,6 @@
   };
 
   const parts = { db, mcp, sample, assets, user: { isOwner: async () => me === ADMIN, id: async () => me } };
-  window.KP = { code, who: () => me, signIn, signUp, signOut, setFirst, pic, putPic, db, redraw: null, out: null, online: null, gates: () => gates, own: (ok) => db.collection('members').onSnapshot(ok, () => {}) };
+  window.KP = { code, who: () => me, signIn, signUp, signOut, setFirst, changePass, passBox, askMail, findId, lostPass, resetPass, isAdmin: (id) => id === ADMIN, pic, putPic, db, redraw: null, out: null, online: null, gates: () => gates, own: (ok) => db.collection('members').onSnapshot(ok, () => {}) };
   window.claude = { use: async (name) => parts[name] || null };
 })();

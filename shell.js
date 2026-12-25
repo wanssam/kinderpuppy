@@ -59,32 +59,114 @@
   // 배경 없이 작은 그림으로 줄여 저장한다
   const sig = () => { const o = document.createElement('canvas'); o.width = 600; o.height = Math.round(600 * c.height / c.width); o.getContext('2d').drawImage(c, 0, 0, o.width, o.height); return o.toDataURL('image/png'); };
 
-  const show = (join) => { $('login').hidden = join; $('join').hidden = !join; $('install').hidden = join || !canPut(); say($('jmsg'), ''); if (join) { wide = c.clientWidth; clear(); } scrollTo(0, 0); };
-  $('toJoin').onclick = () => { say($('msg'), ''); history.pushState({ join: 1 }, ''); show(true); $('jn').focus(); };
+  // 로그인 화면에서 여는 칸: join(회원가입), find(아이디 찾기), lost(비밀번호 찾기), pass(비밀번호 바꾸기). 빈 글자면 로그인
+  const PAGES = ['join', 'find', 'lost', 'pass'];
+  const show = (page) => {
+    $('login').hidden = !!page; $('install').hidden = !!page || !canPut();
+    PAGES.forEach((k) => { $(k).hidden = k !== page; if (k !== 'join') $(k).reset(); });
+    ['jmsg', 'cmsg', 'fmsg', 'amsg', 'lmsg'].forEach((k) => say($(k), '')); $('lostAsk').textContent = '확인 번호 받기';
+    if (page === 'join') { wide = c.clientWidth; clear(); }
+    scrollTo(0, 0);
+  };
+  const go = (page) => { say($('msg'), ''); history.pushState({ page }, ''); show(page); };
+  const done = (id, text) => { history.replaceState(null, ''); show(''); $('id').value = id; $('pw').value = ''; say($('msg'), text, true); };
+  const withId = (page, box, next) => { const id = $('id').value.trim(); go(page); $(box).value = id; $(id ? next : box).focus(); };
+  $('toJoin').onclick = () => { go('join'); $('jv').focus(); };
+  $('toFind').onclick = () => { go('find'); $('fe').focus(); };
+  $('toLost').onclick = () => withId('lost', 'li', 'le');
+  $('toPass').onclick = () => withId('pass', 'ci', 'co');
   $('toLogin').onclick = () => history.back();
-  addEventListener('popstate', () => { if ($('gate')) show(!!(history.state && history.state.join)); });
-  if (history.state && history.state.join) history.replaceState(null, '');
+  document.querySelectorAll('#gate .back').forEach((b) => { b.onclick = () => history.back(); });
+  addEventListener('popstate', () => { const p = history.state && history.state.page; if ($('gate')) show(PAGES.includes(p) ? p : ''); });
+  if (history.state && history.state.page) history.replaceState(null, '');
+
+  const MAIL = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/, OFF = '아직 이 기능이 켜지지 않았어요. 관리자에게 알려 주세요.', NET = '인터넷 연결을 보고 다시 눌러 주세요.', MANY = '여러 번 눌러서 잠시 막혔어요. 한 시간 뒤에 다시 눌러 주세요.';
+  // 누르는 동안 버튼을 잠그고 글자를 바꾼다
+  const hold = async (b, text, work) => { if (b.disabled) return; const was = b.textContent; b.disabled = true; b.textContent = text; try { await work(); } finally { b.disabled = false; if (b.textContent === text) b.textContent = was; } };
+  $('find').onsubmit = (e) => {
+    e.preventDefault();
+    const m = $('fe').value.trim().toLowerCase();
+    if (!MAIL.test(m)) { say($('fmsg'), '이메일 주소를 다시 봐 주세요.'); $('fe').focus(); return; }
+    hold($('findGo'), '보내는 중…', async () => {
+      try { await KP.findId(m); say($('fmsg'), '이 이메일로 가입한 아이디가 있으면 메일로 보냈어요. 안 보이면 스팸함도 봐 주세요.', true); }
+      catch (x) { say($('fmsg'), x.code === 'many' ? MANY : x.code === 'denied' ? OFF : '보내지 못했어요. ' + NET); }
+    });
+  };
+  $('lostAsk').onclick = () => {
+    const id = $('li').value.trim().toLowerCase(), m = $('le').value.trim().toLowerCase(), b = $('lostAsk');
+    if (!/^[a-z0-9][a-z0-9_-]{2,19}$/.test(id)) { say($('amsg'), '아이디를 다시 봐 주세요.'); $('li').focus(); return; }
+    if (!MAIL.test(m)) { say($('amsg'), '이메일 주소를 다시 봐 주세요.'); $('le').focus(); return; }
+    hold(b, '보내는 중…', async () => {
+      try { await KP.lostPass(id, m); b.textContent = '확인 번호 다시 받기'; say($('amsg'), '아이디와 이메일이 맞으면 메일로 번호를 보냈어요. 15분 안에 적어 주세요. 안 보이면 스팸함도 봐 주세요.', true); $('lc').focus(); }
+      catch (x) { say($('amsg'), x.code === 'many' ? MANY : x.code === 'denied' ? OFF : '보내지 못했어요. ' + NET); }
+    });
+  };
+  $('lost').onsubmit = (e) => {
+    e.preventDefault();
+    const id = $('li').value.trim().toLowerCase(), num = $('lc').value.trim(), pw = $('lp').value.trim(), least = KP.isAdmin(id) ? 8 : 6, no = (text, el) => { say($('lmsg'), text); if (el) el.focus(); };
+    if (!/^\d{6}$/.test(num)) return no('메일로 받은 숫자 6자리를 적어 주세요.', $('lc'));
+    if (pw.length < least) return no('새 비밀번호는 ' + least + '자 이상으로 적어 주세요.', $('lp'));
+    if (pw !== $('lq').value.trim()) return no('새 비밀번호 두 개가 서로 달라요.', $('lq'));
+    hold($('lostGo'), '바꾸는 중…', async () => {
+      try { await KP.resetPass(id, num, pw); done(id, '비밀번호를 새로 정했어요. 새 비밀번호로 들어가 주세요.'); }
+      catch (x) { no(x.code === 'num' ? '번호가 맞지 않거나 시간이 지났어요. 번호를 다시 받아 주세요.' : x.code === 'denied' ? OFF : '바꾸지 못했어요. ' + NET); }
+    });
+  };
+
+  $('pass').onsubmit = async (e) => {
+    e.preventDefault();
+    const b = $('change'), no = (text, el) => { say($('cmsg'), text); if (el) el.focus(); };
+    if (b.disabled) return;
+    const id = $('ci').value.trim().toLowerCase(), old = $('co').value.trim(), pw = $('cp').value.trim(), least = KP.isAdmin(id) ? 8 : 6;
+    if (!id) return no('아이디를 적어 주세요.', $('ci'));
+    if (!old) return no('지금 비밀번호를 적어 주세요.', $('co'));
+    if (pw.length < least) return no('새 비밀번호는 ' + least + '자 이상으로 적어 주세요.', $('cp'));
+    if (pw === old) return no('지금 비밀번호와 다른 것으로 적어 주세요.', $('cp'));
+    if (pw !== $('cq').value.trim()) return no('새 비밀번호 두 개가 서로 달라요.', $('cq'));
+    b.disabled = true; b.textContent = '바꾸는 중…'; say($('cmsg'), '');
+    try {
+      await KP.changePass(id, old, pw);
+      done(id, '비밀번호를 바꿨어요. 새 비밀번호로 들어가 주세요.');
+    } catch (x) { no(x.code === 'wrong' ? '아이디나 지금 비밀번호가 맞지 않아요.' : x.code === 'many' ? '여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 눌러 주세요.' : x.code === 'denied' ? OFF : '바꾸지 못했어요. ' + NET); }
+    finally { b.disabled = false; b.textContent = '비밀번호 바꾸기'; }
+  };
+
+  // 초대번호와 본인 이메일
+  const invite = () => $('jv').value.replace(/\D/g, ''), email = () => $('je').value.trim().toLowerCase();
+  const BAD = { invite: '초대번호가 맞지 않거나 기한이 지났어요. 관리자에게 새 번호를 받아 주세요.', many: '지금은 신청이 너무 많아요. 한 시간 뒤에 다시 눌러 주세요.', num: '메일로 받은 번호가 맞지 않거나 시간이 지났어요. 번호를 다시 받아 주세요.', mail: '메일을 보내지 못했어요. 이메일 주소를 보고 다시 눌러 주세요.', denied: '아직 회원가입이 열리지 않았어요. 관리자에게 알려 주세요.' };
+  $('ask').onclick = async () => {
+    const b = $('ask'), no = (text, el) => { say($('emsg'), text); if (el) el.focus(); };
+    if (b.disabled) return;
+    if (invite().length !== 8) return no('초대번호 8자리를 먼저 적어 주세요.', $('jv'));
+    if (!MAIL.test(email())) return no('이메일 주소를 다시 봐 주세요.', $('je'));
+    b.disabled = true; b.textContent = '보내는 중…'; say($('emsg'), '');
+    try { await KP.askMail(invite(), email()); say($('emsg'), '메일을 보냈어요. 15분 안에 번호를 적어 주세요. 안 보이면 스팸함도 봐 주세요.', true); $('jc').focus(); b.textContent = '확인 번호 다시 받기'; }
+    catch (x) { no(BAD[x.code] || '보내지 못했어요. 인터넷 연결을 보고 다시 눌러 주세요.'); b.textContent = '확인 번호 받기'; }
+    finally { b.disabled = false; }
+  };
 
   $('join').onsubmit = async (e) => {
     e.preventDefault();
     const send = $('send'), no = (text, el) => { say($('jmsg'), text); if (el) el.focus(); };
     if (send.disabled) return;
     const name = $('jn').value.trim(), id = $('ji').value.trim().toLowerCase(), pw = $('jp').value.trim();
+    if (invite().length !== 8) return no('관리자에게 받은 초대번호 8자리를 적어 주세요.', $('jv'));
     if (!name || name.length > 20) return no('이름을 20자 안으로 적어 주세요.', $('jn'));
     if (!/^[a-z0-9][a-z0-9_-]{2,19}$/.test(id)) return no('아이디는 영어와 숫자로 3~20자로 적어 주세요.', $('ji'));
     if (pw.length < 6) return no('비밀번호는 6자 이상으로 적어 주세요.', $('jp'));
     if (pw !== $('jq').value.trim()) return no('비밀번호 두 개가 서로 달라요.', $('jq'));
+    if (!/^\d{6}$/.test($('jc').value.trim())) return no('"확인 번호 받기"를 누르고 메일로 받은 숫자 6자리를 적어 주세요.', $('jc'));
     if (!$('agree').checked) return no('서약 내용을 읽고 동의해 주세요.', $('agree'));
     if (!$('private').checked) return no('개인정보 안내를 읽고 동의해 주세요.', $('private'));
     if (ink < 60) return no('서명 칸에 손가락으로 서명해 주세요.');
     send.disabled = true; send.textContent = '보내는 중…'; say($('jmsg'), '');
     try {
-      await KP.signUp(id, name, pw, { sig: sig(), ver: P.ver, text: P.text });
-      $('join').reset();
-      history.replaceState(null, ''); show(false);
+      const got = await KP.signUp(id, name, pw, { sig: sig(), ver: P.ver, text: P.text }, { invite: invite(), email: email(), num: $('jc').value.trim() });
+      $('join').reset(); say($('emsg'), ''); $('ask').textContent = '확인 번호 받기';
+      history.replaceState(null, ''); show('');
       $('id').value = id;
-      say($('msg'), '가입을 신청했어요. 관리자가 허가하면 이 아이디로 들어올 수 있어요.', true);
-    } catch (x) { no(x.code === 'taken' ? '이미 있는 아이디예요. 다른 아이디를 적어 주세요.' : x.code === 'many' ? '지금은 신청이 너무 많아요. 한 시간 뒤에 다시 눌러 주세요.' : '신청을 보내지 못했어요. 다시 눌러도 안 되면 관리자에게 알려 주세요.'); }
+      say($('msg'), '가입을 신청했어요. 관리자가 허가하면 이 아이디로 들어올 수 있어요.' + (got.copy ? ' 서약서 사본은 이메일로 보냈어요.' : ''), true);
+    } catch (x) { no(x.code === 'taken' ? '이미 있는 아이디예요. 다른 아이디를 적어 주세요.' : BAD[x.code] || '신청을 보내지 못했어요. 다시 눌러도 안 되면 관리자에게 알려 주세요.'); }
     finally { send.disabled = false; send.textContent = '서명하고 가입 신청'; }
   };
 
