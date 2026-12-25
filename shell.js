@@ -71,7 +71,7 @@
   const go = (page) => { say($('msg'), ''); history.pushState({ page }, ''); show(page); };
   const done = (id, text) => { history.replaceState(null, ''); show(''); $('id').value = id; $('pw').value = ''; say($('msg'), text, true); };
   const withId = (page, box, next) => { const id = $('id').value.trim(); go(page); $(box).value = id; $(id ? next : box).focus(); };
-  $('toJoin').onclick = () => { go('join'); $('jv').focus(); };
+  $('toJoin').onclick = () => { go('join'); $('jn').focus(); };
   $('toFind').onclick = () => { go('find'); $('fe').focus(); };
   $('toLost').onclick = () => withId('lost', 'li', 'le');
   $('toPass').onclick = () => withId('pass', 'ci', 'co');
@@ -131,16 +131,15 @@
     finally { b.disabled = false; b.textContent = '비밀번호 바꾸기'; }
   };
 
-  // 초대번호와 본인 이메일
-  const invite = () => $('jv').value.replace(/\D/g, ''), email = () => $('je').value.trim().toLowerCase();
-  const BAD = { invite: '초대번호가 맞지 않거나 기한이 지났어요. 관리자에게 새 번호를 받아 주세요.', many: '지금은 신청이 너무 많아요. 한 시간 뒤에 다시 눌러 주세요.', num: '메일로 받은 번호가 맞지 않거나 시간이 지났어요. 번호를 다시 받아 주세요.', mail: '메일을 보내지 못했어요. 이메일 주소를 보고 다시 눌러 주세요.', denied: '아직 회원가입이 열리지 않았어요. 관리자에게 알려 주세요.' };
+  // 본인 이메일
+  const email = () => $('je').value.trim().toLowerCase();
+  const BAD = { many: '지금은 신청이 너무 많아요. 한 시간 뒤에 다시 눌러 주세요.', num: '메일로 받은 번호가 맞지 않거나 시간이 지났어요. 번호를 다시 받아 주세요.', mail: '메일을 보내지 못했어요. 이메일 주소를 보고 다시 눌러 주세요.', denied: '아직 회원가입이 열리지 않았어요. 관리자에게 알려 주세요.', invite: '아직 회원가입이 열리지 않았어요. 관리자에게 알려 주세요.' };
   $('ask').onclick = async () => {
     const b = $('ask'), no = (text, el) => { say($('emsg'), text); if (el) el.focus(); };
     if (b.disabled) return;
-    if (invite().length !== 8) return no('초대번호 8자리를 먼저 적어 주세요.', $('jv'));
     if (!MAIL.test(email())) return no('이메일 주소를 다시 봐 주세요.', $('je'));
     b.disabled = true; b.textContent = '보내는 중…'; say($('emsg'), '');
-    try { await KP.askMail(invite(), email()); say($('emsg'), '메일을 보냈어요. 15분 안에 번호를 적어 주세요. 안 보이면 스팸함도 봐 주세요.', true); $('jc').focus(); b.textContent = '확인 번호 다시 받기'; }
+    try { await KP.askMail(email()); say($('emsg'), '메일을 보냈어요. 15분 안에 번호를 적어 주세요. 안 보이면 스팸함도 봐 주세요.', true); $('jc').focus(); b.textContent = '확인 번호 다시 받기'; }
     catch (x) { no(BAD[x.code] || '보내지 못했어요. 인터넷 연결을 보고 다시 눌러 주세요.'); b.textContent = '확인 번호 받기'; }
     finally { b.disabled = false; }
   };
@@ -150,7 +149,6 @@
     const send = $('send'), no = (text, el) => { say($('jmsg'), text); if (el) el.focus(); };
     if (send.disabled) return;
     const name = $('jn').value.trim(), id = $('ji').value.trim().toLowerCase(), pw = $('jp').value.trim();
-    if (invite().length !== 8) return no('관리자에게 받은 초대번호 8자리를 적어 주세요.', $('jv'));
     if (!name || name.length > 20) return no('이름을 20자 안으로 적어 주세요.', $('jn'));
     if (!/^[a-z0-9][a-z0-9_-]{2,19}$/.test(id)) return no('아이디는 영어와 숫자로 3~20자로 적어 주세요.', $('ji'));
     if (pw.length < 6) return no('비밀번호는 6자 이상으로 적어 주세요.', $('jp'));
@@ -161,7 +159,7 @@
     if (ink < 60) return no('서명 칸에 손가락으로 서명해 주세요.');
     send.disabled = true; send.textContent = '보내는 중…'; say($('jmsg'), '');
     try {
-      const got = await KP.signUp(id, name, pw, { sig: sig(), ver: P.ver, text: P.text }, { invite: invite(), email: email(), num: $('jc').value.trim() });
+      const got = await KP.signUp(id, name, pw, { sig: sig(), ver: P.ver, text: P.text }, { email: email(), num: $('jc').value.trim() });
       $('join').reset(); say($('emsg'), ''); $('ask').textContent = '확인 번호 받기';
       history.replaceState(null, ''); show('');
       $('id').value = id;

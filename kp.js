@@ -108,8 +108,8 @@
   const findId = (email) => post('findid', { email }, 45000);
   const lostPass = (id, email) => post('lost', { id, email }, 45000);
   const resetPass = async (id, num, pw) => post('reset', { id, num, next: await mixPw(id, pw) }, 45000);
-  // 초대번호가 맞으면 본인 이메일로 여섯 자리 번호를 보낸다
-  const askMail = (invite, email) => post('mail', { invite, email }, 45000);
+  // 본인 이메일로 여섯 자리 번호를 보낸다
+  const askMail = (email) => post('mail', { email }, 45000);
   const signOut = async () => { me = token = key = ''; clearTimeout(timer); queue.splice(0).forEach((j) => j.no(fail('denied'))); subs = []; };
   const setFirst = async (code, pw) => post('first', { code, key: await mixPw(ADMIN, pw) }, 45000);
   // 지금 비밀번호가 맞아야 바뀐다
