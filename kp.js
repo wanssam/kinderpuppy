@@ -124,7 +124,7 @@
     const least = id === ADMIN ? 8 : 6, box = document.createElement('dialog'), field = '-webkit-user-select:text;user-select:text;display:block;width:100%;height:52px;box-sizing:border-box;margin:6px 0 12px;padding:0 14px;border:1px solid #D3DCE9;border-radius:14px;font:inherit;font-size:16px;color:#17202E;background:#fff', big = 'display:block;width:100%;min-height:52px;border:0;border-radius:14px;font:inherit;font-size:16px;font-weight:700;';
     box.id = 'kp-pass'; box.setAttribute('aria-label', '로그인 비밀번호 바꾸기');
     box.style.cssText = '-webkit-user-select:none;user-select:none;box-sizing:border-box;width:min(calc(100% - 32px),400px);margin:72px auto auto;padding:20px;border:0;border-radius:20px;background:#fff;color:#17202E;font-family:inherit;font-size:14px';
-    box.innerHTML = `<form novalidate><h2 style="margin:0 0 14px;font-size:20px">로그인 비밀번호 바꾸기</h2>
+    box.innerHTML = `<style>#kp-pass label{outline:0!important}#kp-pass input:focus{outline:2px solid #0047AB!important;outline-offset:-1px}</style><form novalidate><h2 style="margin:0 0 14px;font-size:20px">로그인 비밀번호 바꾸기</h2>
       <input type="text" autocomplete="username" readonly hidden>
       <label>지금 비밀번호<input name="old" type="password" autocomplete="current-password" style="${field}"></label>
       <label>새 비밀번호 (${least}자 이상)<input name="pw" type="password" autocomplete="new-password" style="${field}"></label>
@@ -132,7 +132,7 @@
       <p role="alert" style="margin:0 0 12px;color:#B42318;font-weight:700" hidden></p>
       <button style="${big}background:#0047AB;color:#fff">바꾸기</button>
       <button type="button" style="${big}margin-top:8px;background:#EDF2FA;color:#17325F">취소</button></form>`;
-    const form = box.firstChild, [go, off] = form.querySelectorAll('button'), msg = form.querySelector('p'), at = (k) => form.elements[k];
+    const form = box.querySelector('form'), [go, off] = form.querySelectorAll('button'), msg = form.querySelector('p'), at = (k) => form.elements[k];
     let busy = false;
     const no = (text, k) => { msg.textContent = text; msg.hidden = false; if (k) at(k).focus(); };
     form.querySelector('[autocomplete=username]').value = id;
