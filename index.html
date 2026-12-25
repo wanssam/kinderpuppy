@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#FDF6E6">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="킨더퍼피">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="font/font.css"><link rel="stylesheet" href="shell.css?v=2">
+<link rel="stylesheet" href="font/font.css"><link rel="stylesheet" href="shell.css?v=3">
 </head><body>
 <div id="app"></div>
 <main id="gate">
@@ -14,11 +14,13 @@
   <form id="login" class="card">
     <label>아이디<input id="id" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
     <label>비밀번호<input id="pw" type="password" autocomplete="current-password" required></label>
+    <label class="check stay"><input id="keep" type="checkbox"><span>로그인 유지<small>내 휴대폰에서만 켜 주세요</small></span></label>
     <p id="msg" role="alert" hidden></p>
     <button id="go" class="main">들어가기</button>
     <div class="links"><button id="toFind" type="button" class="text">아이디 찾기</button><button id="toLost" type="button" class="text">비밀번호 찾기</button><button id="toPass" type="button" class="text">비밀번호 바꾸기</button></div>
     <button id="toJoin" type="button" class="sub">처음이신가요? 회원가입</button>
   </form>
+  <div id="auto" class="card auto" hidden><p role="status">자동으로 로그인하고 있어요…</p><button id="autoOff" type="button" class="sub">다른 아이디로 로그인</button></div>
   <form id="find" class="card" hidden novalidate>
     <h2>아이디 찾기</h2>
     <label>이메일<input id="fe" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="가입할 때 쓴 이메일"></label>
@@ -91,5 +93,5 @@
   <div id="install" class="install" hidden><button id="put" type="button">앱 설치하기</button><p id="how" hidden></p></div>
 </main>
 <script src="lib/react.production.min.js"></script><script src="lib/react-dom.production.min.js"></script>
-<script src="config.js"></script><script src="kp.js"></script><script src="pledge.js"></script><script src="shell.js?v=3"></script>
+<script src="config.js"></script><script src="kp.js?v=2"></script><script src="pledge.js"></script><script src="shell.js?v=4"></script>
 </body></html>

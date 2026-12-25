@@ -17,6 +17,12 @@
     document.querySelector('meta[name=theme-color]').content = '#FDF6E6';
     for (const text of app.js) { const s = document.createElement('script'); s.textContent = text; document.body.append(s); }
   };
+  const start = async (r, id, quit) => {
+    const app = await KP.code();
+    if (quit && quit()) { await KP.signOut(); return; }
+    KP.session = { me: r.role === 'admin' ? '' : id, rec: r.rec || null, v: app.v };
+    run(app);
+  };
   $('login').onsubmit = async (e) => {
     e.preventDefault();
     const go = $('go'), no = (text) => { $('pw').value = ''; say($('msg'), text); };
@@ -24,14 +30,12 @@
     const id = $('id').value.trim().toLowerCase(), pw = $('pw').value.trim();
     go.disabled = true; go.textContent = '확인하는 중…'; say($('msg'), '');
     try {
-      const r = await KP.signIn(id, pw);
+      const r = await KP.signIn(id, pw, $('keep').checked);
       if (r.role === 'wait') return no('아직 관리자의 허가를 기다리고 있어요.');
       if (r.role === 'stop') return no('이용이 정지된 아이디예요. 관리자에게 문의해 주세요.');
       if (r.role === 'none') return no('가입이 거절되었거나 탈퇴된 아이디예요. 같은 비밀번호로 회원가입을 다시 신청할 수 있어요.');
       go.textContent = '여는 중…';
-      const app = await KP.code();
-      KP.session = { me: r.role === 'admin' ? '' : id, rec: r.rec || null, v: app.v };
-      run(app);
+      await start(r, id);
     } catch (x) {
       await KP.signOut();
       no(x.code === 'wrong' ? '아이디나 비밀번호가 맞지 않아요.' : x.code === 'many' ? '여러 번 틀려서 잠시 막혔어요. 몇 분 뒤에 다시 눌러 주세요.' : x.code === 'setup' ? '아직 처음 설정을 마치지 않았어요. 관리자에게 알려 주세요.' : x.code === 'nocode' ? '아직 앱을 올리지 않았어요. 관리자에게 알려 주세요.' : '지금은 확인할 수 없어요. 인터넷 연결을 보고 다시 눌러 주세요.');
@@ -225,6 +229,20 @@
     $('how').textContent = howTo; $('how').hidden = false;
   };
   $('install').hidden = !canPut();
+  // 로그인 유지를 켠 기기는 아이디와 비밀번호 없이 바로 들어간다. 로그아웃하면 유지도 끝난다
+  if (bye && bye.good) KP.forget();
+  if (KP.kept()) (async () => {
+    let off = false;
+    const wait = (on) => { $('auto').hidden = !on; $('login').hidden = on; $('install').hidden = on || !canPut(); };
+    $('autoOff').onclick = () => { off = true; KP.forget(); wait(false); $('id').focus(); };
+    wait(true); say($('msg'), '');
+    try { const r = await KP.resume(); if (off) { await KP.signOut(); return; } await start(r, KP.who(), () => off); }
+    catch (x) {
+      if (off) return;
+      await KP.signOut(); wait(false);
+      say($('msg'), x.code === 'stop' ? '이용이 정지된 아이디예요. 관리자에게 문의해 주세요.' : x.code === 'leave' ? '탈퇴된 아이디예요. 관리자에게 문의해 주세요.' : x.code === 'denied' ? '로그인 유지가 끝났어요. 다시 로그인해 주세요.' : '자동으로 로그인하지 못했어요. 인터넷 연결을 보고 앱을 다시 열어 주세요.');
+    }
+  })();
   // 아주 좁은 휴대폰(폭 360 미만)에서는 버튼이 잘리지 않게 전체를 조금 줄여 보인다
   if (screen.width < 360) document.querySelector('meta[name=viewport]').content = 'width=360, viewport-fit=cover';
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -98,10 +98,25 @@
   };
   const device = () => { const u = navigator.userAgent; return /Android/.test(u) ? '안드로이드' : /iPhone|iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? '아이폰' : /Windows/.test(u) ? '윈도우 컴퓨터' : /Mac/.test(u) ? '맥 컴퓨터' : ''; };
   // 결과: admin(관리자), ok(회원), wait(허가 기다림), stop(이용정지), none(신청 없음)
-  const signIn = async (id, pw) => {
+  // 로그인 유지: 비밀번호가 아니라 저장소가 준 표만 이 기기에 둔다
+  const KEEP = 'kp-keep';
+  const kept = () => { try { return localStorage.getItem(KEEP) || ''; } catch (e) { return ''; } };
+  const keepIt = (v) => { try { if (v) localStorage.setItem(KEEP, v); else localStorage.removeItem(KEEP); } catch (e) { /* 다음에 다시 로그인한다 */ } };
+  const enter = (id, r) => { me = id; token = r.token; key = r.key; gates = r.gates; rev = 0; calm = Date.now(); };
+  const resume = async () => {
+    const was = kept();
+    let r;
+    try { r = await post('resume', { keep: was, device: device() }, 45000); }
+    catch (e) { if (['denied', 'stop', 'leave'].includes(e.code) && kept() === was) keepIt(''); throw e; }
+    // 기다리는 사이에 유지를 그만두었으면 들어가지 않는다
+    if (kept() !== was) throw fail('off');
+    enter(r.id, r); keepIt(r.keep);
+    return r;
+  };
+  const signIn = async (id, pw, keep) => {
     if (!/^[a-z0-9][a-z0-9_-]{2,19}$/.test(id) || !pw) throw fail('wrong');
-    const r = await post('login', { id, key: await mixPw(id, pw), device: device() }, 45000);
-    if (r.token) { me = id; token = r.token; key = r.key; gates = r.gates; rev = 0; calm = Date.now(); }
+    const r = await post('login', { id, key: await mixPw(id, pw), device: device(), keep: keep === true }, 45000);
+    if (r.token) { enter(id, r); if (keep !== undefined) keepIt(r.keep || ''); }
     return r;
   };
   const signUp = async (id, name, pw, pledge, who) => { if (id === ADMIN) throw fail('taken'); return post('join', Object.assign({ id, name, key: await mixPw(id, pw), pledge }, who), 60000); };
@@ -116,7 +131,7 @@
   const changePass = async (id, old, pw) => {
     if (!/^[a-z0-9][a-z0-9_-]{2,19}$/.test(id)) throw fail('wrong');
     const [now, next] = await Promise.all([mixPw(id, old), mixPw(id, pw)]);
-    return post('repass', { id, key: now, next }, 45000);
+    return post('repass', { id, key: now, next, keep: me === id && !!kept() }, 45000);
   };
   // 로그인한 채로 비밀번호를 바꾸는 창. 쓰던 화면은 그대로 이어지고 다른 기기는 나가진다
   const passBox = (id, say) => {
@@ -152,7 +167,7 @@
         hush = true;
         for (let i = 0; i < 300 && syncing; i++) await new Promise((r) => setTimeout(r, 100));
         const got = await changePass(id, old, pw);
-        if (me === id) token = got.token;
+        if (me === id) { token = got.token; if (got.keep) keepIt(got.keep); }
         box.close(); say('비밀번호를 바꿨어요. 다음부터 새 비밀번호로 들어가 주세요.');
       } catch (x) {
         no(x.code === 'wrong' ? '지금 비밀번호가 맞지 않아요.' : x.code === 'many' ? '여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 해 주세요.' : x.code === 'denied' ? '아직 이 기능이 켜지지 않았어요. 관리자에게 알려 주세요.' : '바꾸지 못했어요. 인터넷 연결을 보고 다시 눌러 주세요.', x.code === 'wrong' ? 'old' : '');
@@ -220,6 +235,6 @@
   };
 
   const parts = { db, mcp, sample, assets, user: { isOwner: async () => me === ADMIN, id: async () => me } };
-  window.KP = { code, who: () => me, signIn, signUp, signOut, setFirst, changePass, passBox, askMail, findId, lostPass, resetPass, isAdmin: (id) => id === ADMIN, pic, putPic, db, redraw: null, out: null, online: null, gates: () => gates, own: (ok) => db.collection('members').onSnapshot(ok, () => {}) };
+  window.KP = { code, who: () => me, signIn, resume, kept: () => !!kept(), forget: () => keepIt(''), signUp, signOut, setFirst, changePass, passBox, askMail, findId, lostPass, resetPass, isAdmin: (id) => id === ADMIN, pic, putPic, db, redraw: null, out: null, online: null, gates: () => gates, own: (ok) => db.collection('members').onSnapshot(ok, () => {}) };
   window.claude = { use: async (name) => parts[name] || null };
 })();

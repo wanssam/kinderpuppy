@@ -45,6 +45,8 @@ summary span{font-size:15px;color:#0047AB}summary span::before{content:'읽기'}
 .paper.short{max-height:220px}.card .paper p{margin:0 0 10px}.card .paper p:last-child{margin:0}
 label.check{flex-direction:row;align-items:flex-start;gap:12px;min-height:44px;padding:14px 0;font-weight:500;line-height:1.5}
 .check input{flex:none;width:24px;height:24px;margin:0;accent-color:#0047AB}
+label.stay{align-items:center;padding:0;margin:-4px 0;font-size:16px;font-weight:600}.stay small{display:block;font-size:14px;font-weight:500;color:#4A5568}
+.auto{text-align:center}.auto p{font-size:17px;font-weight:600}
 .warn{padding:14px 16px;border-radius:14px;background:#FEF3F2;border:1px solid #F3C9C4;color:#912018}
 .signhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:-10px}
 #sign{width:100%;height:190px;border:2px dashed #7A8597;border-radius:14px;background:#fff;touch-action:none;cursor:crosshair}
