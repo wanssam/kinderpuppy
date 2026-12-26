@@ -2,17 +2,17 @@
 // 기록은 로그인하고 허가받은 사람만 받을 수 있다. 실제로 막는 것은 저장소 쪽이다.
 (() => {
   const ADMIN = 'yce932', URL_ = window.KP_SERVER, FAST = 4000, SLOW = 12000;
-  let me = '', token = '', key = '', gates = {};
+  let me = '', token = '', key = '', gates = {}, away = false, spot = 0;
   const fail = (code) => Object.assign(new Error(code), { code });
   const copy = (v) => JSON.parse(JSON.stringify(v));
   const post = async (op, data, ms = 30000) => {
     const stop = new AbortController(), t = setTimeout(() => stop.abort(), ms), mine = token;
     let out;
     try {
-      const res = await fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ op, token: mine, data }), signal: stop.signal, credentials: 'omit' });
+      const res = await fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ op, token: mine, app: 2, data }), signal: stop.signal, credentials: 'omit' });
       out = await res.json();
     } catch (e) { throw fail('unavailable'); } finally { clearTimeout(t); }
-    if (!out || !out.ok) { const code = (out && out.code) || 'server'; if (mine && mine === token && ['denied', 'stop', 'leave'].includes(code) && op === 'sync') kicked(code); throw fail(code); }
+    if (!out || !out.ok) { const code = (out && out.code) || 'server'; if (mine && mine === token && ['denied', 'stop', 'leave', 'moved'].includes(code) && op === 'sync') kicked(code); throw Object.assign(fail(code), { done: out && out.done }); }
     return out.data;
   };
 
@@ -47,10 +47,14 @@
       const a = await post('sync', { since: rev, writes: writes.map((j) => j.w), reads: reads.map((j) => j.r) });
       writes.forEach((j, i) => j.ok(a.writes[i]));
       if (a.docs.length || writes.length) calm = Date.now();
+      tune(a.set);
       land(a.docs);
       reads.forEach((j, i) => { const g = a.reads[i]; if (g.code) j.no(fail(g.code)); else j.ok(g.docs); });
       rev = a.rev;
-    } catch (e) { jobs.forEach((j) => j.no(e)); next = next && SLOW; }
+    } catch (e) {
+      // 다른 기기에서 로그인해 나가질 때도, 저장소가 받아 준 것은 저장된 것으로 친다
+      writes.forEach((j, i) => (e.done && e.done[i] ? j.ok(e.done[i]) : j.no(e))); reads.forEach((j) => j.no(e)); next = next && SLOW;
+    }
     syncing = false;
     if (!token) return;
     if (queue.length) plan(15); else if (next) plan(next);
@@ -102,21 +106,28 @@
   const KEEP = 'kp-keep';
   const kept = () => { try { return localStorage.getItem(KEEP) || ''; } catch (e) { return ''; } };
   const keepIt = (v) => { try { if (v) localStorage.setItem(KEEP, v); else localStorage.removeItem(KEEP); } catch (e) { /* 다음에 다시 로그인한다 */ } };
-  const enter = (id, r) => { me = id; token = r.token; key = r.key; gates = r.gates; rev = 0; calm = Date.now(); };
+  // 이 기기의 번호. 선생님 아이디는 한 번에 기기 한 대에서만 쓰므로, 같은 기기에서 다시 로그인한 것인지 가리는 데 쓴다
+  const mine = () => { try { let v = localStorage.getItem('kp-dev'); if (!/^[\w-]{16,64}$/.test(v || '')) { v = crypto.randomUUID(); localStorage.setItem('kp-dev', v); } return v; } catch (e) { return ''; } };
+  // 관리자가 고른 설정: 알림을 울리지 않는 요일(예: 월수금), 따로 쉬는 날, 위치를 쓰는 방법(in 킨더퍼피에서만, see 어디서나, 빈칸 안 씀). 바뀌면 열어 둔 앱도 다음 저장 때 받는다
+  let still = '', rests = [], opens = [], mode = '';
+  const tune = (s) => { if (!s) return; still = String(s.off || ''); rests = s.more || []; opens = s.open || []; mode = me === ADMIN ? '' : String(s.mode || ''); };
+  const enter = (id, r) => { spot = r.agreed ? 2 : 1; away = !!(r.work && +r.work.off); me = id; still = String(r.quiet || ''); rests = []; opens = []; mode = ''; tune(r.set); token = r.token; key = r.key; gates = r.gates; rev = 0; calm = Date.now(); };
+  // 비밀번호를 적고 들어왔는지(자동 로그인이 아닌지). 킨더퍼피에 있을 때만 로그인할 수 있게 가리는 데 쓴다
+  let typed = false;
   const resume = async () => {
     const was = kept();
     let r;
-    try { r = await post('resume', { keep: was, device: device() }, 45000); }
-    catch (e) { if (['denied', 'stop', 'leave'].includes(e.code) && kept() === was) keepIt(''); throw e; }
+    try { r = await post('resume', { keep: was, device: device(), dev: mine() }, 45000); }
+    catch (e) { if (['denied', 'stop', 'leave', 'moved', 'phone'].includes(e.code) && kept() === was) keepIt(''); throw e; }
     // 기다리는 사이에 유지를 그만두었으면 들어가지 않는다
     if (kept() !== was) throw fail('off');
-    enter(r.id, r); keepIt(r.keep);
+    typed = false; enter(r.id, r); keepIt(r.keep);
     return r;
   };
   const signIn = async (id, pw, keep) => {
     if (!/^[a-z0-9][a-z0-9_-]{2,19}$/.test(id) || !pw) throw fail('wrong');
-    const r = await post('login', { id, key: await mixPw(id, pw), device: device(), keep: keep === true }, 45000);
-    if (r.token) { enter(id, r); if (keep !== undefined) keepIt(r.keep || ''); }
+    const r = await post('login', { id, key: await mixPw(id, pw), device: device(), dev: mine(), keep: keep === true }, 45000);
+    if (r.token) { typed = true; enter(id, r); if (keep !== undefined) keepIt(r.keep || ''); }
     return r;
   };
   const signUp = async (id, name, pw, pledge, who) => { if (id === ADMIN) throw fail('taken'); return post('join', Object.assign({ id, name, key: await mixPw(id, pw), pledge }, who), 60000); };
@@ -175,7 +186,8 @@
     };
     document.body.append(box); box.showModal(); at('old').focus();
   };
-  const kicked = (code) => { const say = code === 'stop' ? '이용이 정지된 아이디예요. 관리자에게 문의해 주세요.' : code === 'leave' ? '탈퇴된 아이디예요. 관리자에게 문의해 주세요.' : '로그인한 지 오래되어 다시 로그인해야 해요.'; if (window.KP.out) window.KP.out(say); };
+  let gone = false;
+  const kicked = (code) => { if (code === 'moved') gone = true; const say = code === 'moved' ? '다른 기기에서 로그인해서 로그아웃됐어요.' : code === 'stop' ? '이용이 정지된 아이디예요. 관리자에게 문의해 주세요.' : code === 'leave' ? '탈퇴된 아이디예요. 관리자에게 문의해 주세요.' : '로그인한 지 오래되어 다시 로그인해야 해요.'; if (window.KP.out) window.KP.out(say, code); };
 
   // 사진: 큰 사진은 화질을 낮춰 보낸다
   const pics = {};
@@ -234,7 +246,71 @@
     return Object.assign(app, { v: now.v });
   };
 
+  // 휴대폰 알림: 앱을 닫아 두어도 저장소가 보내는 매너벨트 알림을 받는다. 그날 앱에 들어온 기기에만 온다
+  const canPush = () => 'Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator;
+  const dayNow = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+  let told = '', heard = null;
+  const raw = (v) => bin(v.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - v.length % 4) % 4));
+  const join = async () => {
+    const day = dayNow(), mark = me + ' ' + day;
+    if (!token || away || told === mark || !canPush() || Notification.permission !== 'granted') return;
+    told = mark;
+    try {
+      const { key: pub } = await post('push', {}), reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      const same = (a) => a && btoa(String.fromCharCode(...new Uint8Array(a))) === btoa(String.fromCharCode(...raw(pub)));
+      if (sub && !same(sub.options.applicationServerKey)) { await sub.unsubscribe(); sub = null; }
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw(pub) });
+      await post('push', { url: sub.endpoint });
+    } catch (e) { told = ''; } // 저장소가 예전 코드이거나 인터넷이 끊겼으면 다음에 다시 한다
+  };
+  const push = {
+    state: () => (canPush() ? Notification.permission : 'none'),
+    ask: async () => { const v = await Notification.requestPermission().catch(() => Notification.permission); look(); return v; },
+    // 지금 빠진 입력을 알리고, 저장소가 아는 빠지기 시작한 시각을 받는다
+    miss: (list) => post('push', { miss: list }),
+    // 퇴근한 사람의 기기에는 다시 들어올 때까지 보내지 않는다
+    bye: () => { away = true; told = ''; return post('push', { bye: true }, 8000).catch(() => {}); },
+    again: () => { away = false; look(); },
+    clear: () => { if (canPush()) navigator.serviceWorker.ready.then((r) => r.getNotifications({ tag: 'belt' })).then((l) => l.forEach((n) => n.close())).catch(() => {}); },
+    // 앱을 열 때와 다시 볼 때마다 살핀다. 켜짐, 꺼짐, 아직 안 고름을 저장소에 알린다(관리자 모드의 선생님별 확인에 나온다)
+    watch: (fn) => {
+      heard = fn; look();
+    }
+  };
+  const look = async () => {
+    if (!token || !heard) return;
+    const v = push.state();
+    if (v !== 'none') heard(v);
+    if (v === 'granted') join();
+    if (me === ADMIN) return;
+    try { await post('push', { state: v }); } catch (e) { /* 다음에 다시 알린다 */ }
+  };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
+
+  // 위치: GPS로 먼저 찾고, 안 되면 통신망과 와이파이로 찾는다. 킨더퍼피 안인지 밖인지는 저장소가 가리고 좌표는 저장하지 않는다
+  // 결과: on(킨더퍼피 안), out(밖), vague(가릴 수 없음), net(인터넷 끊김), ask(동의 전), prompt(허용을 물어야 함), denied(권한이 막힘), off(찾지 못함), slow(늦음)
+  const seek = (fine, ms, old) => new Promise((ok, no) => (navigator.geolocation ? navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy: fine, timeout: ms, maximumAge: old }) : no({ code: 2 })));
+  const locate = async (old = 60000) => { try { return await seek(true, 15000, old); } catch (e) { if (e.code === 1) throw e; return seek(false, 15000, old); } };
+  const place = {
+    need: () => mode !== '',
+    strict: () => mode === 'in',
+    find: async (tap, look) => {
+      if (spot === 1 && !tap) return 'ask';
+      const p = navigator.permissions && navigator.permissions.query ? await navigator.permissions.query({ name: 'geolocation' }).then((s) => s.state, () => '') : '';
+      if (p === 'prompt' && !tap) return 'prompt';
+      let g;
+      try { g = (await locate(0)).coords; } catch (e) { return e.code === 1 ? 'denied' : e.code === 3 ? 'slow' : 'off'; }
+      const agree = spot === 1; let r;
+      try { r = await post('here', { lat: g.latitude, lng: g.longitude, acc: g.accuracy, agree, look: !!look }); } catch (e) { return mode === 'in' ? 'net' : 'on'; }
+      spot = 2;
+      if (mode !== 'in') return 'on';
+      // 관리자가 위치 확인을 껐으면 막지 않는다
+      return r.v === 'out' ? 'out' : r.v === '?' ? 'vague' : 'on';
+    },
+    get: async () => { try { const g = (await locate()).coords; return { lat: g.latitude, lng: g.longitude, acc: g.accuracy }; } catch (e) { throw { say: e.code === 1 ? '위치 권한이 꺼져 있어요. 휴대폰 설정에서 이 앱의 위치를 허용해 주세요.' : '위치를 찾지 못했어요. 휴대폰의 위치(GPS)를 켜고 다시 눌러 주세요.' }; } }
+  };
   const parts = { db, mcp, sample, assets, user: { isOwner: async () => me === ADMIN, id: async () => me } };
-  window.KP = { code, who: () => me, signIn, resume, kept: () => !!kept(), forget: () => keepIt(''), signUp, signOut, setFirst, changePass, passBox, askMail, findId, lostPass, resetPass, isAdmin: (id) => id === ADMIN, pic, putPic, db, redraw: null, out: null, online: null, gates: () => gates, own: (ok) => db.collection('members').onSnapshot(ok, () => {}) };
+  window.KP = { place, typed: () => typed, quiet: () => still, rests: () => rests, opens: () => opens, device, moved: () => gone, noticeOk: (id) => post('notice_ok', { id }), sheets: (day) => post('sheets', { day }, 120000), dogs: (list) => post('dogs', { list }), push, code, who: () => me, signIn, resume, kept: () => !!kept(), forget: () => keepIt(''), signUp, signOut, setFirst, changePass, passBox, askMail, findId, lostPass, resetPass, isAdmin: (id) => id === ADMIN, pic, putPic, db, redraw: null, out: null, online: null, gates: () => gates, own: (ok) => db.collection('members').onSnapshot(ok, () => {}) };
   window.claude = { use: async (name) => parts[name] || null };
 })();

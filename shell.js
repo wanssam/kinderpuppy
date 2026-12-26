@@ -4,6 +4,7 @@
   const say = (el, text, good) => { el.textContent = text || ''; el.hidden = !text; el.className = good ? 'good' : ''; };
   const line = (box, head, text) => { const p = document.createElement('p'), b = document.createElement('b'); b.textContent = head; p.append(b, ' ' + text); box.append(p); };
 
+  const PHONE = '선생님 아이디는 휴대폰에서만 로그인할 수 있어요. 휴대폰으로 열어 주세요.';
   let bye = null;
   try { bye = JSON.parse(sessionStorage.getItem('kp-bye') || 'null'); sessionStorage.removeItem('kp-bye'); } catch (e) { /* 안내 문구만 나오지 않는다 */ }
   if (bye) say($('msg'), bye.msg, bye.good);
@@ -20,7 +21,7 @@
   const start = async (r, id, quit) => {
     const app = await KP.code();
     if (quit && quit()) { await KP.signOut(); return; }
-    KP.session = { me: r.role === 'admin' ? '' : id, rec: r.rec || null, v: app.v };
+    KP.session = { me: r.role === 'admin' ? '' : id, rec: r.rec || null, v: app.v, work: r.work || null };
     run(app);
   };
   $('login').onsubmit = async (e) => {
@@ -38,7 +39,7 @@
       await start(r, id);
     } catch (x) {
       await KP.signOut();
-      no(x.code === 'wrong' ? '아이디나 비밀번호가 맞지 않아요.' : x.code === 'many' ? '여러 번 틀려서 잠시 막혔어요. 몇 분 뒤에 다시 눌러 주세요.' : x.code === 'setup' ? '아직 처음 설정을 마치지 않았어요. 관리자에게 알려 주세요.' : x.code === 'nocode' ? '아직 앱을 올리지 않았어요. 관리자에게 알려 주세요.' : '지금은 확인할 수 없어요. 인터넷 연결을 보고 다시 눌러 주세요.');
+      no(x.code === 'wrong' ? '아이디나 비밀번호가 맞지 않아요.' : x.code === 'many' ? '여러 번 틀려서 잠시 막혔어요. 몇 분 뒤에 다시 눌러 주세요.' : x.code === 'phone' ? PHONE : x.code === 'setup' ? '아직 처음 설정을 마치지 않았어요. 관리자에게 알려 주세요.' : x.code === 'nocode' ? '아직 앱을 올리지 않았어요. 관리자에게 알려 주세요.' : '지금은 확인할 수 없어요. 인터넷 연결을 보고 다시 눌러 주세요.');
     } finally { go.disabled = false; go.textContent = '들어가기'; }
   };
 
@@ -240,7 +241,7 @@
     catch (x) {
       if (off) return;
       await KP.signOut(); wait(false);
-      say($('msg'), x.code === 'stop' ? '이용이 정지된 아이디예요. 관리자에게 문의해 주세요.' : x.code === 'leave' ? '탈퇴된 아이디예요. 관리자에게 문의해 주세요.' : x.code === 'denied' ? '로그인 유지가 끝났어요. 다시 로그인해 주세요.' : '자동으로 로그인하지 못했어요. 인터넷 연결을 보고 앱을 다시 열어 주세요.');
+      say($('msg'), x.code === 'stop' ? '이용이 정지된 아이디예요. 관리자에게 문의해 주세요.' : x.code === 'leave' ? '탈퇴된 아이디예요. 관리자에게 문의해 주세요.' : x.code === 'moved' ? '다른 기기에서 로그인해서 로그아웃됐어요. 이 기기에서 쓰려면 다시 로그인해 주세요.' : x.code === 'phone' ? PHONE : x.code === 'denied' ? '로그인 유지가 끝났어요. 다시 로그인해 주세요.' : '자동으로 로그인하지 못했어요. 인터넷 연결을 보고 앱을 다시 열어 주세요.');
     }
   })();
   // 아주 좁은 휴대폰(폭 360 미만)에서는 버튼이 잘리지 않게 전체를 조금 줄여 보인다
